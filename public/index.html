@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>QuizForge — квизы на любую тему от ИИ</title>
+  <meta name="description" content="Опишите квиз словами или голосом — ИИ создаст викторину с уникальным оформлением. Играйте всей компанией с одного экрана.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c5cff'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='42' font-size='34' text-anchor='middle' font-family='Arial' font-weight='bold' fill='white'%3EQ%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat&family=Comfortaa:wght@400;700&family=Inter:wght@400;500;600;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;600;800&family=Nunito:wght@400;700;900&family=Oswald:wght@400;600&family=PT+Serif:wght@400;700&family=Playfair+Display:wght@500;700;900&family=Rubik:wght@400;600;900&family=Russo+One&family=Unbounded:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="orbs" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div id="particles" aria-hidden="true"></div>
+
+  <main id="app">
+
+    <!-- ============ ЭКРАН СОЗДАНИЯ ============ -->
+    <section id="screen-create" class="screen active">
+      <header class="brand">
+        <div class="logo-row">
+          <div class="logo">⚡</div>
+          <h1>QuizForge</h1>
+        </div>
+        <p class="tagline">Опишите квиз — ИИ создаст вопросы и подберёт оформление. Играйте всей компанией с одного экрана.</p>
+      </header>
+
+      <div class="card create-card">
+        <label class="field-label" for="topic">О чём будет квиз?</label>
+        <div class="topic-wrap">
+          <textarea id="topic" rows="4" maxlength="2000"
+            placeholder="Например: весёлая викторина о космосе для друзей, 10 вопросов, средняя сложность, с забавными пояснениями к ответам…"></textarea>
+          <button id="mic-btn" class="mic-btn" type="button" title="Продиктовать описание голосом" aria-label="Продиктовать голосом">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
+          </button>
+          <div id="mic-status" class="mic-status" hidden>Слушаю…</div>
+        </div>
+        <div class="chips" id="chips" aria-label="Готовые идеи">
+          <button class="chip" data-topic="Интересная викторина о космосе и астрономии, 10 вопросов, средняя сложность">🚀 Космос</button>
+          <button class="chip" data-topic="Занимательная викторина по истории Древнего Рима, 8 вопросов">🏛️ Древний Рим</button>
+          <button class="chip" data-topic="Футбольная викторина для компании болельщиков, сложные вопросы про чемпионаты мира">⚽ Футбол</button>
+          <button class="chip" data-topic="Викторина о музыке и хитах 2000-х, весёлая, 12 вопросов">🎵 Музыка 2000-х</button>
+          <button class="chip" data-topic="Географическая викторина: столицы, страны, реки и природные чудеса мира">🗺️ География</button>
+        </div>
+
+        <div class="settings-row">
+          <div class="field">
+            <label class="field-label">Участники</label>
+            <div class="stepper">
+              <button id="p-minus" type="button" aria-label="Убрать участника">−</button>
+              <span id="p-count">2</span>
+              <button id="p-plus" type="button" aria-label="Добавить участника">+</button>
+            </div>
+          </div>
+          <div class="field grow">
+            <label class="field-label">Имена участников</label>
+            <div id="p-names" class="p-names"></div>
+          </div>
+        </div>
+
+        <div class="settings-row two">
+          <div class="field">
+            <label class="field-label" for="q-count">Вопросов <span class="hint">(необязательно)</span></label>
+            <input id="q-count" type="number" min="1" max="30" inputmode="numeric" placeholder="ИИ выберет сам">
+          </div>
+          <div class="field">
+            <label class="field-label" for="format">Формат ответов</label>
+            <select id="format">
+              <option value="4" selected>4 варианта (классика)</option>
+              <option value="2">2 варианта</option>
+              <option value="3">3 варианта</option>
+              <option value="5">5 вариантов</option>
+              <option value="6">6 вариантов</option>
+              <option value="open">Открытые вопросы</option>
+            </select>
+            <div class="field-note" id="format-note" hidden>ИИ будет проверять свободные ответы по смыслу</div>
+          </div>
+        </div>
+
+        <button id="generate-btn" class="btn-primary btn-big" type="button">✨ Создать квиз</button>
+        <div id="create-error" class="form-error" hidden></div>
+      </div>
+
+      <footer class="foot">QuizForge · вопросы создаёт настоящий ИИ · играйте с одного устройства</footer>
+    </section>
+
+    <!-- ============ ЭКРАН ЗАГРУЗКИ ============ -->
+    <section id="screen-loading" class="screen">
+      <div class="loading-box">
+        <div class="forge-spinner" aria-hidden="true">
+          <div class="ring"></div>
+          <div class="core">⚡</div>
+        </div>
+        <h2 id="loading-title">Куём ваш квиз…</h2>
+        <div class="loading-status" id="loading-status">Изучаем ваше описание…</div>
+        <div class="loading-bar"><div class="loading-fill" id="loading-fill"></div></div>
+        <div class="loading-hint">Обычно занимает 15–40 секунд</div>
+      </div>
+    </section>
+
+    <!-- ============ ЭКРАН КВИЗА ============ -->
+    <section id="screen-quiz" class="screen quiz-screen">
+      <header class="quiz-top">
+        <button id="exit-btn" class="icon-btn" type="button" title="Выйти из квиза" aria-label="Выйти из квиза">✕</button>
+        <div class="quiz-meta">
+          <div id="quiz-title" class="quiz-title">Квиз</div>
+          <div id="q-progress-text" class="q-progress-text">Вопрос 1 из 10</div>
+        </div>
+        <div class="progress" role="progressbar" aria-label="Прогресс квиза">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </header>
+
+      <div class="question-zone">
+        <div id="question-card" class="question-card">
+          <div class="q-number" id="q-number">1</div>
+          <h2 id="q-text" class="q-text">Вопрос</h2>
+          <div id="q-hint" class="q-hint" hidden></div>
+        </div>
+      </div>
+
+      <div id="participants" class="p-grid"></div>
+
+      <div class="quiz-actions">
+        <div id="waiting-note" class="waiting-note"></div>
+        <button id="next-btn" class="btn-primary" type="button" disabled>Ответьте все участники</button>
+      </div>
+    </section>
+
+    <!-- ============ ЭКРАН РЕЗУЛЬТАТОВ ============ -->
+    <section id="screen-results" class="screen results-screen">
+      <canvas id="confetti" aria-hidden="true"></canvas>
+      <div class="results-inner">
+        <h1 id="winner-banner" class="winner-banner">🏆 Победитель!</h1>
+        <div id="podium" class="podium"></div>
+        <div id="leaderboard" class="lb"></div>
+        <h3 class="breakdown-title">📖 Разбор ответов</h3>
+        <div id="breakdown" class="breakdown"></div>
+        <div class="results-actions">
+          <button id="again-btn" class="btn-primary" type="button">🔁 Играть снова</button>
+          <button id="new-btn" class="btn-ghost" type="button">✨ Новый квиз</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast-wrap" aria-live="polite"></div>
+
+  <div id="modal-overlay" class="modal-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-text">
+      <p id="modal-text">Вы уверены?</p>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="btn-ghost" type="button">Отмена</button>
+        <button id="modal-ok" class="btn-danger" type="button">Выйти</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
