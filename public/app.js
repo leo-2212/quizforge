@@ -89,6 +89,13 @@ const DIFF_LABELS = {
   very_hard: 'Очень сложная',
 };
 
+const PLAUS_LABELS = {
+  low: 'Низкая',
+  medium: 'Средняя',
+  high: 'Высокая',
+  max: 'Максимальная',
+};
+
 function showScreen(name) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
   $(`#screen-${name}`).classList.add('active');
@@ -144,7 +151,9 @@ document.querySelectorAll('.chip').forEach((chip) => {
 });
 
 $('#format').addEventListener('change', (e) => {
-  $('#format-note').hidden = e.target.value !== 'open';
+  const open = e.target.value === 'open';
+  $('#format-note').hidden = !open;
+  $('#plausibility').disabled = open;
 });
 
 /* ---------- Микрофон ---------- */
@@ -349,6 +358,7 @@ $('#generate-btn').addEventListener('click', async () => {
   const openEnded = $('#format').value === 'open';
   const choiceCount = openEnded ? null : Number($('#format').value);
   const difficulty = $('#difficulty').value || 'medium';
+  const plausibility = $('#plausibility').value || 'medium';
 
   btn.disabled = true;
   showScreen('loading');
@@ -357,7 +367,7 @@ $('#generate-btn').addEventListener('click', async () => {
   try {
     const data = await api('/api/generate', {
       method: 'POST',
-      body: { instructions, participants, numQuestions, choiceCount, openEnded, difficulty },
+      body: { instructions, participants, numQuestions, choiceCount, openEnded, difficulty, plausibility },
       timeout: 195000,
     });
     stopLoadingCycle();
@@ -473,6 +483,13 @@ function initQuiz(quiz, answerRows) {
   const diffEl = $('#quiz-difficulty');
   diffEl.textContent = `Сложность: ${DIFF_LABELS[quiz.difficulty] || 'Средняя'}`;
   diffEl.hidden = false;
+  const plausEl = $('#quiz-plausibility');
+  if (quiz.mode === 'choice') {
+    plausEl.textContent = `Правдоподобность: ${PLAUS_LABELS[quiz.plausibility] || 'Средняя'}`;
+    plausEl.hidden = false;
+  } else {
+    plausEl.hidden = true;
+  }
   applyTheme(quiz.theme);
   showScreen('quiz');
   renderQuestion();

@@ -64,7 +64,7 @@
           </div>
         </div>
 
-        <div class="settings-row three">
+        <div class="settings-row grid2">
           <div class="field">
             <label class="field-label" for="q-count">Вопросов <span class="hint">(необязательно)</span></label>
             <input id="q-count" type="number" min="1" max="30" inputmode="numeric" placeholder="ИИ выберет сам">
@@ -79,6 +79,16 @@
               <option value="hard">Сложная</option>
               <option value="very_hard">Очень сложная</option>
             </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="plausibility">Правдоподобность ответов</label>
+            <select id="plausibility">
+              <option value="low">Низкая</option>
+              <option value="medium" selected>Средняя</option>
+              <option value="high">Высокая</option>
+              <option value="max">Максимальная</option>
+            </select>
+            <div class="field-note">Насколько все варианты выглядят правильными</div>
           </div>
           <div class="field">
             <label class="field-label" for="format">Формат ответов</label>
@@ -124,6 +134,7 @@
           <div class="quiz-meta-row">
             <span id="q-progress-text" class="q-progress-text">Вопрос 1 из 10</span>
             <span id="quiz-difficulty" class="q-difficulty" hidden></span>
+            <span id="quiz-plausibility" class="q-difficulty" hidden></span>
           </div>
         </div>
         <div class="progress" role="progressbar" aria-label="Прогресс квиза">
