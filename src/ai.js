@@ -1,12 +1,15 @@
-// QuizForge — клиент AI (Z.ai / GLM, OpenAI-совместимый шлюз).
+// QuizForge — клиент AI (OpenAI-совместимый шлюз; поддерживает ключевые провайдеры,
+// например Z.ai/GLM, и бесплатные безключевые, например Pollinations).
 // Все ключи живут только на сервере и передаются через переменные окружения.
 
-const DEFAULT_BASE_URL = 'https://internal-api.z.ai/v1';
-const DEFAULT_MODEL = 'glm-4.6';
+const DEFAULT_BASE_URL = 'https://text.pollinations.ai';
+const DEFAULT_CHAT_URL = 'https://text.pollinations.ai/openai';
+const DEFAULT_MODEL = 'openai';
 
 function aiConfig() {
   return {
     baseUrl: (process.env.AI_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, ''),
+    chatUrl: process.env.AI_CHAT_URL || process.env.AI_CHAT_ENDPOINT || '',
     apiKey: process.env.AI_API_KEY || '',
     token: process.env.AI_TOKEN || '',
     chatId: process.env.AI_CHAT_ID || '',
@@ -16,27 +19,29 @@ function aiConfig() {
 }
 
 function aiHeaders(c) {
-  return {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${c.apiKey}`,
-    'X-Z-AI-From': 'Z',
-    ...(c.chatId ? { 'X-Chat-Id': c.chatId } : {}),
-    ...(c.userId ? { 'X-User-Id': c.userId } : {}),
-    ...(c.token ? { 'X-Token': c.token } : {}),
-  };
+  const h = { 'Content-Type': 'application/json' };
+  if (c.apiKey) {
+    h.Authorization = `Bearer ${c.apiKey}`;
+    h['X-Z-AI-From'] = 'Z';
+    if (c.chatId) h['X-Chat-Id'] = c.chatId;
+    if (c.userId) h['X-User-Id'] = c.userId;
+    if (c.token) h['X-Token'] = c.token;
+  }
+  return h;
 }
 
 async function chat(messages, { temperature = 0.8, timeoutMs = 170000 } = {}) {
   const c = aiConfig();
-  if (!c.apiKey) {
-    const e = new Error('AI не настроен: не задана переменная окружения AI_API_KEY');
+  if (!c.apiKey && !c.chatUrl && !c.baseUrl) {
+    const e = new Error('AI не настроен: задайте AI_API_KEY или AI_CHAT_URL');
     e.code = 'AI_NOT_CONFIGURED';
     throw e;
   }
+  const url = c.chatUrl || `${c.baseUrl}/chat/completions`;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(`${c.baseUrl}/chat/completions`, {
+    const res = await fetch(url, {
       method: 'POST',
       signal: ctrl.signal,
       headers: aiHeaders(c),

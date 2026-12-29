@@ -1,7 +1,6 @@
 # QuizForge — Blueprint для деплоя на Render (https://render.com)
 # Создаёт веб-сервис и бесплатную базу PostgreSQL.
 # В dashboard Render: New + → Blueprint → выберите репозиторий.
-# Секретные переменные (sync: false) нужно будет ввести при деплое.
 
 services:
   - type: web
@@ -14,18 +13,16 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 24.11.0
+      # Бесплатный ИИ без ключа (Pollinations). Для своего провайдера
+      # замените AI_BASE_URL/AI_CHAT_URL и заполните AI_API_KEY.
       - key: AI_BASE_URL
-        sync: false
+        value: https://text.pollinations.ai
+      - key: AI_CHAT_URL
+        value: https://text.pollinations.ai/openai
+      - key: AI_MODEL
+        value: openai
       - key: AI_API_KEY
         sync: false
-      - key: AI_TOKEN
-        sync: false
-      - key: AI_CHAT_ID
-        sync: false
-      - key: AI_USER_ID
-        sync: false
-      - key: AI_MODEL
-        value: glm-4.6
       - key: DATABASE_URL
         fromDatabase:
           name: quizforge-db
