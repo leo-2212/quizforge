@@ -64,10 +64,21 @@
           </div>
         </div>
 
-        <div class="settings-row two">
+        <div class="settings-row three">
           <div class="field">
             <label class="field-label" for="q-count">Вопросов <span class="hint">(необязательно)</span></label>
             <input id="q-count" type="number" min="1" max="30" inputmode="numeric" placeholder="ИИ выберет сам">
+          </div>
+          <div class="field">
+            <label class="field-label" for="difficulty">Сложность</label>
+            <select id="difficulty">
+              <option value="very_easy">Очень лёгкая</option>
+              <option value="easy">Лёгкая</option>
+              <option value="medium" selected>Средняя</option>
+              <option value="intermediate">Выше средней</option>
+              <option value="hard">Сложная</option>
+              <option value="very_hard">Очень сложная</option>
+            </select>
           </div>
           <div class="field">
             <label class="field-label" for="format">Формат ответов</label>
@@ -110,7 +121,10 @@
         <button id="exit-btn" class="icon-btn" type="button" title="Выйти из квиза" aria-label="Выйти из квиза">✕</button>
         <div class="quiz-meta">
           <div id="quiz-title" class="quiz-title">Квиз</div>
-          <div id="q-progress-text" class="q-progress-text">Вопрос 1 из 10</div>
+          <div class="quiz-meta-row">
+            <span id="q-progress-text" class="q-progress-text">Вопрос 1 из 10</span>
+            <span id="quiz-difficulty" class="q-difficulty" hidden></span>
+          </div>
         </div>
         <div class="progress" role="progressbar" aria-label="Прогресс квиза">
           <div id="progress-fill" class="progress-fill"></div>
@@ -140,6 +154,31 @@
         <h1 id="winner-banner" class="winner-banner">🏆 Победитель!</h1>
         <div id="podium" class="podium"></div>
         <div id="leaderboard" class="lb"></div>
+
+        <div id="feedback-card" class="feedback-card">
+          <h3 class="feedback-title">💬 Оцените квиз</h3>
+          <p class="feedback-sub">Ваш отзыв ИИ учтёт при создании следующих квизов</p>
+          <div id="fb-stars" class="fb-stars" role="radiogroup" aria-label="Оценка от 1 до 5 звёзд">
+            <button class="fb-star" data-value="1" type="button" aria-label="1 звезда">★</button>
+            <button class="fb-star" data-value="2" type="button" aria-label="2 звезды">★</button>
+            <button class="fb-star" data-value="3" type="button" aria-label="3 звезды">★</button>
+            <button class="fb-star" data-value="4" type="button" aria-label="4 звезды">★</button>
+            <button class="fb-star" data-value="5" type="button" aria-label="5 звёзд">★</button>
+          </div>
+          <div id="fb-aspects" class="fb-aspects">
+            <button class="fb-chip" data-aspect="too_easy" type="button">Слишком легко</button>
+            <button class="fb-chip" data-aspect="too_hard" type="button">Слишком сложно</button>
+            <button class="fb-chip" data-aspect="unclear" type="button">Непонятные вопросы</button>
+            <button class="fb-chip" data-aspect="factual_errors" type="button">Ошибки в фактах</button>
+            <button class="fb-chip" data-aspect="boring" type="button">Было скучно</button>
+            <button class="fb-chip" data-aspect="loved" type="button">Понравилось!</button>
+          </div>
+          <textarea id="fb-comment" rows="3" maxlength="500"
+            placeholder="Расскажите, что улучшить (необязательно)…"></textarea>
+          <button id="fb-submit" class="btn-primary" type="button">Отправить отзыв</button>
+          <div id="fb-done" class="fb-done" hidden>✨ Спасибо! ИИ учтёт ваш отзыв в следующих квизах</div>
+        </div>
+
         <h3 class="breakdown-title">📖 Разбор ответов</h3>
         <div id="breakdown" class="breakdown"></div>
         <div class="results-actions">

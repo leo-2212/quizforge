@@ -80,6 +80,15 @@ const LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'Е'];
 const HUES = ['#ff6b81', '#4dabf7', '#51cf66', '#ffd43b', '#b197fc', '#ff922b', '#66d9e8', '#f783ac', '#69db7c', '#ffa8a8', '#9775fa', '#38d9a9'];
 const pColor = (i) => HUES[i % HUES.length];
 
+const DIFF_LABELS = {
+  very_easy: 'Очень лёгкая',
+  easy: 'Лёгкая',
+  medium: 'Средняя',
+  intermediate: 'Выше средней',
+  hard: 'Сложная',
+  very_hard: 'Очень сложная',
+};
+
 function showScreen(name) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
   $(`#screen-${name}`).classList.add('active');
@@ -339,6 +348,7 @@ $('#generate-btn').addEventListener('click', async () => {
   }
   const openEnded = $('#format').value === 'open';
   const choiceCount = openEnded ? null : Number($('#format').value);
+  const difficulty = $('#difficulty').value || 'medium';
 
   btn.disabled = true;
   showScreen('loading');
@@ -347,7 +357,7 @@ $('#generate-btn').addEventListener('click', async () => {
   try {
     const data = await api('/api/generate', {
       method: 'POST',
-      body: { instructions, participants, numQuestions, choiceCount, openEnded },
+      body: { instructions, participants, numQuestions, choiceCount, openEnded, difficulty },
       timeout: 195000,
     });
     stopLoadingCycle();
@@ -460,6 +470,9 @@ function initQuiz(quiz, answerRows) {
   state.current = start;
 
   $('#quiz-title').textContent = quiz.title;
+  const diffEl = $('#quiz-difficulty');
+  diffEl.textContent = `Сложность: ${DIFF_LABELS[quiz.difficulty] || 'Средняя'}`;
+  diffEl.hidden = false;
   applyTheme(quiz.theme);
   showScreen('quiz');
   renderQuestion();
@@ -908,7 +921,83 @@ async function showResults() {
   });
 
   if (res.winners.length) confettiBurst();
+  setupFeedback();
 }
+
+/* ---------- Обратная связь после квиза ---------- */
+let fbRating = 0;
+
+function setupFeedback() {
+  const q = state.quiz;
+  fbRating = 0;
+  const stars = document.querySelectorAll('.fb-star');
+  const chips = document.querySelectorAll('.fb-chip');
+  const comment = $('#fb-comment');
+  const submit = $('#fb-submit');
+  const done = $('#fb-done');
+  const sub = document.querySelector('.feedback-sub');
+
+  stars.forEach((b) => b.classList.remove('active'));
+  chips.forEach((b) => b.classList.remove('active'));
+  comment.value = '';
+  submit.disabled = false;
+  comment.disabled = false;
+
+  if (q && q.feedback) {
+    // отзыв уже оставлен — показываем состояние «спасибо»
+    stars.forEach((b) => b.hidden = true);
+    chips.forEach((b) => b.hidden = true);
+    comment.hidden = true;
+    submit.hidden = true;
+    sub.hidden = true;
+    const labels = (q.feedback.aspectsLabels && q.feedback.aspectsLabels.length)
+      ? ` (${q.feedback.aspectsLabels.join(', ')})` : '';
+    done.textContent = `✨ Спасибо за оценку ${q.feedback.rating}/5${labels}! ИИ учтёт ваш отзыв в следующих квизах`;
+    done.hidden = false;
+    return;
+  }
+  stars.forEach((b) => b.hidden = false);
+  chips.forEach((b) => b.hidden = false);
+  comment.hidden = false;
+  submit.hidden = false;
+  sub.hidden = false;
+  done.hidden = true;
+  done.textContent = '✨ Спасибо! ИИ учтёт ваш отзыв в следующих квизах';
+}
+
+document.querySelectorAll('.fb-star').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    fbRating = Number(btn.dataset.value);
+    document.querySelectorAll('.fb-star').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.value) <= fbRating);
+    });
+  });
+});
+
+document.querySelectorAll('.fb-chip').forEach((btn) => {
+  btn.addEventListener('click', () => btn.classList.toggle('active'));
+});
+
+$('#fb-submit').addEventListener('click', async () => {
+  if (!fbRating) {
+    toast('Поставьте звёзды — от 1 до 5', 'error', 2500);
+    return;
+  }
+  const submit = $('#fb-submit');
+  submit.disabled = true;
+  try {
+    const aspects = [...document.querySelectorAll('.fb-chip.active')].map((b) => b.dataset.aspect);
+    const data = await api(`/api/quiz/${state.quiz.id}/feedback`, {
+      method: 'POST',
+      body: { rating: fbRating, aspects, comment: $('#fb-comment').value },
+    });
+    state.quiz.feedback = data.feedback;
+    setupFeedback();
+  } catch (err) {
+    toast(err.message, 'error');
+    submit.disabled = false;
+  }
+});
 
 $('#again-btn').addEventListener('click', async () => {
   const btn = $('#again-btn');
