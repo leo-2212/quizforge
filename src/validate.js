@@ -16,6 +16,14 @@ const DIFFICULTIES = {
   very_hard: 'очень сложная',
 };
 
+// Правдоподобность ответов (насколько дистракторы похожи на правильный)
+const PLAUSIBILITY = {
+  low: 'низкая',
+  medium: 'средняя',
+  high: 'высокая',
+  max: 'максимальная',
+};
+
 // Аспекты обратной связи (значение → подпись)
 const FEEDBACK_ASPECTS = {
   too_easy: 'Слишком легко',
@@ -279,6 +287,8 @@ function validateGenerateInput(body) {
 
   const difficulty = DIFFICULTIES[body.difficulty] ? body.difficulty : 'medium';
 
+  const plausibility = PLAUSIBILITY[body.plausibility] ? body.plausibility : 'medium';
+
   // Если пользователь не задал число вопросов/вариантов полем формы —
   // пробуем извлечь его из текста описания («...10 вопросов»)
   if (!numQuestions || (!openEnded && !body.choiceCount)) {
@@ -302,6 +312,7 @@ function validateGenerateInput(body) {
       choiceCount: openEnded ? null : choiceCount,
       openEnded,
       difficulty,
+      plausibility,
     },
   };
 }
@@ -323,4 +334,4 @@ function validateFeedbackInput(body) {
   };
 }
 
-module.exports = { normalizeQuiz, validateGenerateInput, validateFeedbackInput, ValidationError, DIFFICULTIES, FEEDBACK_ASPECTS };
+module.exports = { normalizeQuiz, validateGenerateInput, validateFeedbackInput, ValidationError, DIFFICULTIES, FEEDBACK_ASPECTS, PLAUSIBILITY };

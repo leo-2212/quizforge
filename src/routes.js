@@ -38,6 +38,7 @@ function publicQuiz(quiz) {
     numQuestions: quiz.questions.length,
     participants: quiz.participants,
     difficulty: quiz.difficulty || 'medium',
+    plausibility: quiz.plausibility || null,
     theme: quiz.theme,
     questions: quiz.questions, // без correctIndex/answer — ключи только в answerKey
     feedback: quiz.feedback || null, // отзыв, если уже оставлен
@@ -137,6 +138,7 @@ function routes(store) {
         mode: norm.mode,
         choiceCount: params.openEnded ? null : (params.choiceCount || null),
         difficulty: params.difficulty,
+        plausibility: params.openEnded ? null : params.plausibility,
         theme: norm.theme,
         questions: norm.questions,
         answerKey: norm.answerKey,
@@ -395,6 +397,7 @@ function routes(store) {
           topic: String(quiz.instructions || '').slice(0, 200),
           mode: quiz.mode || 'choice',
           difficulty: quiz.difficulty || 'medium',
+          plausibility: quiz.plausibility || null,
         },
         createdAt: new Date().toISOString(),
       };
