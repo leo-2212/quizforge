@@ -1,5 +1,5 @@
 // QuizForge — хранилище: PostgreSQL (на Render) или файловый fallback (локальная разработка).
-// Единый интерфейс: init, saveQuiz, getQuiz, saveAnswer, getAnswers, deleteAnswers.
+// Единый интерфейс: init, saveQuiz, getQuiz, saveAnswer, getAnswers, deleteAnswers, saveFeedback, getRecentFeedback.
 
 const fs = require('fs');
 const path = require('path');
@@ -18,7 +18,7 @@ class FileStore {
   constructor(dir) {
     this.dir = dir;
     this.file = path.join(dir, 'quizforge-data.json');
-    this.data = { quizzes: {}, answers: {} };
+    this.data = { quizzes: {}, answers: {}, feedback: [] };
     this._timer = null;
   }
 
@@ -28,7 +28,7 @@ class FileStore {
       const raw = fs.readFileSync(this.file, 'utf-8');
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
-        this.data = { quizzes: parsed.quizzes || {}, answers: parsed.answers || {} };
+        this.data = { quizzes: parsed.quizzes || {}, answers: parsed.answers || {}, feedback: parsed.feedback || [] };
       }
     } catch {
       // файла нет — начинаем с пустого хранилища
@@ -78,6 +78,16 @@ class FileStore {
     delete this.data.answers[quizId];
     this._save();
   }
+
+  async saveFeedback(entry) {
+    this.data.feedback.unshift(entry);
+    if (this.data.feedback.length > 500) this.data.feedback.length = 500;
+    this._save();
+  }
+
+  async getRecentFeedback(limit = 10) {
+    return this.data.feedback.slice(0, limit);
+  }
 }
 
 // SQLite через встроенный node:sqlite (DATABASE_URL=file:...) — без внешних зависимостей.
@@ -108,6 +118,17 @@ class SqliteStore {
         graded TEXT,
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         PRIMARY KEY (quiz_id, participant_idx, question_idx)
+      );
+    `);
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS feedback (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        quiz_id TEXT NOT NULL,
+        rating INTEGER NOT NULL,
+        comment TEXT,
+        aspects TEXT,
+        meta TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
     `);
   }
@@ -145,6 +166,30 @@ class SqliteStore {
   async deleteAnswers(quizId) {
     this.db.prepare('DELETE FROM answers WHERE quiz_id = ?').run(quizId);
   }
+
+  async saveFeedback(entry) {
+    this.db.prepare(
+      'INSERT INTO feedback (quiz_id, rating, comment, aspects, meta) VALUES (?, ?, ?, ?, ?)',
+    ).run(
+      entry.quizId,
+      entry.rating,
+      entry.comment || '',
+      JSON.stringify(entry.aspects || []),
+      JSON.stringify(entry.meta || {}),
+    );
+  }
+
+  async getRecentFeedback(limit = 10) {
+    const rows = this.db.prepare('SELECT quiz_id, rating, comment, aspects, meta, created_at FROM feedback ORDER BY id DESC LIMIT ?').all(limit);
+    return rows.map((r) => ({
+      quizId: r.quiz_id,
+      rating: r.rating,
+      comment: r.comment || '',
+      aspects: r.aspects ? JSON.parse(r.aspects) : [],
+      meta: r.meta ? JSON.parse(r.meta) : {},
+      createdAt: r.created_at,
+    }));
+  }
 }
 
 class PgStore {
@@ -175,6 +220,17 @@ class PgStore {
         graded JSONB,
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         PRIMARY KEY (quiz_id, participant_idx, question_idx)
+      );
+    `);
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS feedback (
+        id SERIAL PRIMARY KEY,
+        quiz_id TEXT NOT NULL,
+        rating INT NOT NULL,
+        comment TEXT,
+        aspects JSONB,
+        meta JSONB,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
     `);
   }
@@ -220,6 +276,29 @@ class PgStore {
 
   async deleteAnswers(quizId) {
     await this.pool.query('DELETE FROM answers WHERE quiz_id = $1', [quizId]);
+  }
+
+  async saveFeedback(entry) {
+    await this.pool.query(
+      `INSERT INTO feedback (quiz_id, rating, comment, aspects, meta)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [entry.quizId, entry.rating, entry.comment || '', JSON.stringify(entry.aspects || []), JSON.stringify(entry.meta || {})],
+    );
+  }
+
+  async getRecentFeedback(limit = 10) {
+    const { rows } = await this.pool.query(
+      'SELECT quiz_id, rating, comment, aspects, meta, created_at FROM feedback ORDER BY created_at DESC, id DESC LIMIT $1',
+      [limit],
+    );
+    return rows.map((r) => ({
+      quizId: r.quiz_id,
+      rating: r.rating,
+      comment: r.comment || '',
+      aspects: r.aspects || [],
+      meta: r.meta || {},
+      createdAt: r.created_at,
+    }));
   }
 }
 

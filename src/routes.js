@@ -2,7 +2,7 @@
 
 const express = require('express');
 const ai = require('./ai');
-const { normalizeQuiz, validateGenerateInput, ValidationError } = require('./validate');
+const { normalizeQuiz, validateGenerateInput, validateFeedbackInput, ValidationError, FEEDBACK_ASPECTS } = require('./validate');
 const { newId } = require('./db');
 
 function mapAiError(res, err, context) {
@@ -37,8 +37,10 @@ function publicQuiz(quiz) {
     choiceCount: quiz.choiceCount,
     numQuestions: quiz.questions.length,
     participants: quiz.participants,
+    difficulty: quiz.difficulty || 'medium',
     theme: quiz.theme,
     questions: quiz.questions, // без correctIndex/answer — ключи только в answerKey
+    feedback: quiz.feedback || null, // отзыв, если уже оставлен
   };
 }
 
@@ -117,7 +119,14 @@ function routes(store) {
     if (errors.length) return res.status(400).json({ ok: false, error: errors[0] });
 
     try {
-      const raw = await ai.generateQuiz(params);
+      // «Обучение» ИИ: последние отзывы игроков попадают в промпт генерации
+      let recentFeedback = [];
+      try {
+        recentFeedback = await store.getRecentFeedback(10);
+      } catch (e) {
+        console.error('feedback fetch failed (skip learning):', e.message);
+      }
+      const raw = await ai.generateQuiz({ ...params, feedback: recentFeedback });
       const norm = normalizeQuiz(raw, params);
       const quiz = {
         id: newId(),
@@ -127,6 +136,7 @@ function routes(store) {
         title: norm.title,
         mode: norm.mode,
         choiceCount: params.openEnded ? null : (params.choiceCount || null),
+        difficulty: params.difficulty,
         theme: norm.theme,
         questions: norm.questions,
         answerKey: norm.answerKey,
@@ -363,6 +373,47 @@ function routes(store) {
     } catch (err) {
       console.error('reset failed:', err.message);
       res.status(500).json({ ok: false, error: 'Не удалось сбросить ответы' });
+    }
+  });
+
+  // --- Обратная связь после квиза («обучение» ИИ) ---
+  r.post('/quiz/:id/feedback', async (req, res) => {
+    try {
+      const quiz = await store.getQuiz(req.params.id);
+      if (!quiz) return res.status(404).json({ ok: false, error: 'Квиз не найден' });
+
+      const { errors, feedback } = validateFeedbackInput(req.body || {});
+      if (errors.length) return res.status(400).json({ ok: false, error: errors[0] });
+
+      const entry = {
+        quizId: quiz.id,
+        rating: feedback.rating,
+        comment: feedback.comment,
+        aspects: feedback.aspects,
+        meta: {
+          title: quiz.title || '',
+          topic: String(quiz.instructions || '').slice(0, 200),
+          mode: quiz.mode || 'choice',
+          difficulty: quiz.difficulty || 'medium',
+        },
+        createdAt: new Date().toISOString(),
+      };
+      await store.saveFeedback(entry);
+
+      // Помечаем квиз, чтобы форма не отправлялась повторно
+      quiz.feedback = {
+        rating: feedback.rating,
+        comment: feedback.comment,
+        aspects: feedback.aspects,
+        aspectsLabels: feedback.aspects.map((a) => FEEDBACK_ASPECTS[a]),
+        createdAt: entry.createdAt,
+      };
+      await store.saveQuiz(quiz);
+
+      res.status(201).json({ ok: true, feedback: quiz.feedback });
+    } catch (err) {
+      console.error('save feedback failed:', err.message);
+      res.status(500).json({ ok: false, error: 'Не удалось сохранить отзыв. Попробуйте ещё раз.' });
     }
   });
 
