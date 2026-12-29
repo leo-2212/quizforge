@@ -6,6 +6,26 @@ const ALLOWED_FONTS = [
 ];
 const ALLOWED_PARTICLES = ['float', 'stars', 'bubbles', 'none'];
 
+// Уровни сложности (значение → подпись для промпта ИИ)
+const DIFFICULTIES = {
+  very_easy: 'очень лёгкая',
+  easy: 'лёгкая',
+  medium: 'средняя',
+  intermediate: 'выше средней',
+  hard: 'сложная',
+  very_hard: 'очень сложная',
+};
+
+// Аспекты обратной связи (значение → подпись)
+const FEEDBACK_ASPECTS = {
+  too_easy: 'Слишком легко',
+  too_hard: 'Слишком сложно',
+  unclear: 'Непонятные вопросы',
+  factual_errors: 'Ошибки в фактах',
+  boring: 'Было скучно',
+  loved: 'Понравилось!',
+};
+
 class ValidationError extends Error {}
 
 function isHex(v) {
@@ -257,6 +277,8 @@ function validateGenerateInput(body) {
 
   const openEnded = Boolean(body.openEnded);
 
+  const difficulty = DIFFICULTIES[body.difficulty] ? body.difficulty : 'medium';
+
   // Если пользователь не задал число вопросов/вариантов полем формы —
   // пробуем извлечь его из текста описания («...10 вопросов»)
   if (!numQuestions || (!openEnded && !body.choiceCount)) {
@@ -279,8 +301,26 @@ function validateGenerateInput(body) {
       numQuestions,
       choiceCount: openEnded ? null : choiceCount,
       openEnded,
+      difficulty,
     },
   };
 }
 
-module.exports = { normalizeQuiz, validateGenerateInput, ValidationError };
+// ---------- Валидация обратной связи ----------
+
+function validateFeedbackInput(body) {
+  const errors = [];
+  const rating = Math.round(Number(body && body.rating));
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    errors.push('Оценка должна быть от 1 до 5 звёзд');
+  }
+  const comment = typeof (body && body.comment) === 'string' ? body.comment.trim().slice(0, 500) : '';
+  let aspects = Array.isArray(body && body.aspects) ? body.aspects : [];
+  aspects = [...new Set(aspects.filter((a) => FEEDBACK_ASPECTS[a]))].slice(0, FEEDBACK_ASPECTS.length);
+  return {
+    errors,
+    feedback: { rating, comment, aspects },
+  };
+}
+
+module.exports = { normalizeQuiz, validateGenerateInput, validateFeedbackInput, ValidationError, DIFFICULTIES, FEEDBACK_ASPECTS };
